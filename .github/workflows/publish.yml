@@ -35,7 +35,7 @@ jobs:
         run: |
           set -euo pipefail
           source="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
-          for kit in copilot-pin copilot-layer copilot; do
+          for kit in copilot-pin copilot-layer copilot-agents; do
             image="$REGISTRY/$kit"
             docker buildx build "kits/$kit" -f "kits/$kit/$kit.yaml" \
               --platform "$PLATFORMS" \

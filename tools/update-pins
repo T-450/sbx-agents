@@ -73,7 +73,7 @@ def workload():
 PINS = {
     "copilot-pin/copilot-pin.yaml": [copilot],
     "copilot-layer/copilot-layer.yaml": [node, ccsn],
-    "copilot/copilot.yaml": [workload],
+    "copilot-agents/copilot-agents.yaml": [workload],
 }
 
 
