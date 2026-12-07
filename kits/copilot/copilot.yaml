@@ -1,0 +1,13 @@
+# syntax=docker/sandbox-kit:3
+# Docker's Copilot workload with this repo's pin and agent layer, as one image. CI builds it after
+# publishing the two mixins, so their :latest tags are this commit's; the build records each
+# component's digest, which freezes the set.
+schemaVersion: "3"
+kind: set
+displayName: GitHub Copilot (sbx-agents)
+description: Docker's Copilot workload with a pinned Copilot CLI and the sbx-agents layer.
+version: 0.1.0
+kits:
+  - ref: docker.io/sbx/copilot:1.0.122
+  - ref: ghcr.io/t-450/sbx-agents/copilot-pin:latest
+  - ref: ghcr.io/t-450/sbx-agents/copilot-layer:latest

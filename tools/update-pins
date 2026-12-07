@@ -6,8 +6,9 @@ Moves every pinned version in the kit descriptors to the newest allowed release:
                  the GitHub release must carry the tarballs and SHA256SUMS.txt
   Node.js        newest LTS
   cc-safety-net  npm `latest`, with its integrity
-The descriptors are the lock: each pin is an arg `default`, so a build without arguments is
-reproducible. --check changes nothing and exits 1 when a pin is behind.
+  sbx/copilot    Docker's Copilot workload in the set: highest release tag on Docker Hub
+The descriptors are the lock: each pin is an arg `default` or a set `ref`, so a build without
+arguments is reproducible. --check changes nothing and exits 1 when a pin is behind.
 """
 import json
 import re
@@ -63,10 +64,24 @@ def ccsn():
     return {"ccsnVersion": v, "ccsnIntegrity": integrity}
 
 
+def workload():
+    url = "https://hub.docker.com/v2/repositories/sbx/copilot/tags?page_size=100"
+    tags = [t["name"] for t in get_json(url)["results"] if re.fullmatch(r"\d+\.\d+\.\d+", t["name"])]
+    return {"ref:docker.io/sbx/copilot": max(tags, key=semver_key)}
+
+
 PINS = {
     "copilot-pin/copilot-pin.yaml": [copilot],
     "copilot-layer/copilot-layer.yaml": [node, ccsn],
+    "copilot/copilot.yaml": [workload],
 }
+
+
+def pattern(arg):
+    # "ref:<image>" pins a set component's tag; anything else is a kit arg's default.
+    if arg.startswith("ref:"):
+        return re.compile(rf"(^  - ref: {re.escape(arg[4:])}:)(\S+)()$", re.M)
+    return re.compile(rf'(^  {re.escape(arg)}:\n(?:    .*\n)*?    default: ")([^"]*)(")', re.M)
 
 
 def main():
@@ -77,11 +92,9 @@ def main():
         text = path.read_text()
         for source in sources:
             for arg, want in source().items():
-                # The arg's own block: "  <arg>:" then its indented fields, up to "default:".
-                pat = re.compile(rf'(^  {re.escape(arg)}:\n(?:    .*\n)*?    default: ")([^"]*)(")', re.M)
-                m = pat.search(text)
+                m = pattern(arg).search(text)
                 if not m:
-                    sys.exit(f"{rel}: no default for arg {arg}")
+                    sys.exit(f"{rel}: no pin for {arg}")
                 if m.group(2) == want:
                     continue
                 behind = True
