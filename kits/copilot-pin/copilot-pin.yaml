@@ -1,0 +1,27 @@
+# syntax=docker/sandbox-kit:3
+# Pins GitHub Copilot CLI on top of Docker's official copilot mixin, which keeps owning the
+# credentials, network policy, MCP gateway and ACP wiring. This kit only swaps the binary: it
+# claims no `copilot` feature and no file the official mixin ships, so the two compose.
+schemaVersion: "3"
+kind: mixin
+displayName: Copilot CLI pin
+description: Replaces the official copilot mixin's binary with a pinned, checksum-verified release.
+version: 0.1.0
+
+args:
+  version:
+    default: "1.0.122"
+    description: Copilot CLI release (pins.lock resolves the newer of npm `prerelease` and `latest`)
+    pattern: '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9]+)?$'
+    buildArg: COPILOT_VERSION
+
+requires: ["copilot"]
+provides: ["copilot-pin@${{ kit.args.version }}"]
+
+capabilities:
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      install:
+        - description: Point the agent's copilot at the pinned binary
+          user: "0"
+          command: ln -sfn /opt/sbx-agents/copilot/copilot /home/agent/.local/bin/copilot
