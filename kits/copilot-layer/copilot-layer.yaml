@@ -29,13 +29,14 @@ capabilities:
         # sbx's agent-context profile sits beside the workspace, where Copilot never looks, so the
         # layer links its files into Copilot's personal folders instead. Links, not copies: an image
         # update reaches existing sandboxes, and the agent cannot edit the root-owned targets.
-        - description: Link the layer's instructions, agents and hooks into ~/.copilot
+        - description: Link the layer's instructions, agents, skills and hooks into ~/.copilot
           user: agent
           command: |
             set -eu
             src=/opt/sbx-agents/layer
             dst=/home/agent/.copilot
-            mkdir -p "$dst/agents" "$dst/hooks"
+            mkdir -p "$dst/agents" "$dst/skills" "$dst/hooks"
             ln -sfn "$src/copilot-instructions.md" "$dst/copilot-instructions.md"
             for f in "$src"/agents/*.agent.md; do ln -sfn "$f" "$dst/agents/${f##*/}"; done
+            for d in "$src"/skills/*/; do d=${d%/}; ln -sfn "$d" "$dst/skills/${d##*/}"; done
             ln -sfn "$src/hooks/sbx-agents.json" "$dst/hooks/sbx-agents.json"
