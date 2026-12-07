@@ -11,7 +11,7 @@ version: 0.1.0
 args:
   version:
     default: "1.0.123-0"
-    description: Copilot CLI release (pins.lock resolves the newer of npm `prerelease` and `latest`)
+    description: Copilot CLI release (tools/update-pins picks the newer of npm `prerelease` and `latest`)
     pattern: '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9]+)?$'
     buildArg: COPILOT_VERSION
 
