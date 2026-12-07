@@ -1,0 +1,97 @@
+#!/usr/bin/env python3
+"""Usage: tools/update-pins [--check]
+
+Moves every pinned version in the kit descriptors to the newest allowed release:
+  Copilot CLI    newer (semver) of npm `prerelease` and `latest`, never `unstable`;
+                 the GitHub release must carry the tarballs and SHA256SUMS.txt
+  Node.js        newest LTS
+  cc-safety-net  npm `latest`, with its integrity
+The descriptors are the lock: each pin is an arg `default`, so a build without arguments is
+reproducible. --check changes nothing and exits 1 when a pin is behind.
+"""
+import json
+import re
+import sys
+import urllib.request
+from pathlib import Path
+
+KITS = Path(__file__).resolve().parent.parent / "kits"
+
+
+def get_json(url):
+    with urllib.request.urlopen(url, timeout=30) as r:
+        return json.load(r)
+
+
+def exists(url):
+    req = urllib.request.Request(url, method="HEAD")
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return r.status == 200
+    except urllib.error.HTTPError:
+        return False
+
+
+def semver_key(v):
+    # A release sorts after its own prereleases; numeric prerelease parts compare as numbers.
+    core, _, pre = v.partition("-")
+    parts = tuple(int(x) for x in core.split("."))
+    if not pre:
+        return parts, (1,)
+    ids = tuple((0, int(x), "") if x.isdigit() else (1, 0, x) for x in pre.split("."))
+    return parts, (0, ids)
+
+
+def copilot():
+    tags = get_json("https://registry.npmjs.org/-/package/@github/copilot/dist-tags")
+    v = max((tags["prerelease"], tags["latest"]), key=semver_key)
+    base = f"https://github.com/github/copilot-cli/releases/download/v{v}"
+    for asset in ("SHA256SUMS.txt", "copilot-linux-x64.tar.gz", "copilot-linux-arm64.tar.gz"):
+        if not exists(f"{base}/{asset}"):
+            sys.exit(f"copilot {v}: GitHub release lacks {asset}; keeping the current pin")
+    return {"version": v}
+
+
+def node():
+    lts = next(r for r in get_json("https://nodejs.org/dist/index.json") if r["lts"])
+    return {"nodeVersion": lts["version"].lstrip("v")}
+
+
+def ccsn():
+    v = get_json("https://registry.npmjs.org/-/package/cc-safety-net/dist-tags")["latest"]
+    integrity = get_json(f"https://registry.npmjs.org/cc-safety-net/{v}")["dist"]["integrity"]
+    return {"ccsnVersion": v, "ccsnIntegrity": integrity}
+
+
+PINS = {
+    "copilot-pin/copilot-pin.yaml": [copilot],
+    "copilot-layer/copilot-layer.yaml": [node, ccsn],
+}
+
+
+def main():
+    check = sys.argv[1:] == ["--check"]
+    behind = False
+    for rel, sources in PINS.items():
+        path = KITS / rel
+        text = path.read_text()
+        for source in sources:
+            for arg, want in source().items():
+                # The arg's own block: "  <arg>:" then its indented fields, up to "default:".
+                pat = re.compile(rf'(^  {re.escape(arg)}:\n(?:    .*\n)*?    default: ")([^"]*)(")', re.M)
+                m = pat.search(text)
+                if not m:
+                    sys.exit(f"{rel}: no default for arg {arg}")
+                if m.group(2) == want:
+                    continue
+                behind = True
+                print(f"{rel}: {arg} {m.group(2)} -> {want}")
+                text = text[: m.start(2)] + want + text[m.end(2):]
+        if not check:
+            path.write_text(text)
+    if check and behind:
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()
