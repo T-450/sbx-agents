@@ -1,7 +1,8 @@
 # Builds and pushes the kits to ghcr.io/t-450/sbx-agents/<kit> on every change to main: the two
 # mixins first, then the set that bundles them with Docker's Copilot workload (it pulls their
 # :latest, so one run at a time). Each image gets an immutable sha-<commit> tag and latest, and a
-# keyless Sigstore signature from this workflow's GitHub identity.
+# keyless Sigstore signature from this workflow's GitHub identity, made by `sbx kit sign` so it is
+# the format `sbx kit verify` and kit.requireSignature read (cosign's bundle on the index was not).
 name: publish
 on:
   push:
@@ -18,6 +19,8 @@ permissions:
 env:
   REGISTRY: ghcr.io/t-450/sbx-agents
   PLATFORMS: linux/amd64,linux/arm64
+  SBX_VERSION: 0.55.0
+  SBX_SHA256: 82ba500e0da1c139bcef077f16a31840e04b19a0e29e32de50b0fc8e55fcec04
 jobs:
   publish:
     runs-on: ubuntu-latest
@@ -30,7 +33,14 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Install sbx (signing only)
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -fsSLo sbx.tgz "https://github.com/docker/sbx-releases/releases/download/v$SBX_VERSION/DockerSandboxes-linux-amd64.tar.gz"
+          echo "$SBX_SHA256  sbx.tgz" | sha256sum -c -
+          tar -xzf sbx.tgz docker-sbx/sbx
+          echo "$RUNNER_TEMP/docker-sbx" >> "$GITHUB_PATH"
       - name: Build, push and sign
         run: |
           set -euo pipefail
@@ -43,6 +53,6 @@ jobs:
               --tag "$image:sha-${GITHUB_SHA::12}" --tag "$image:latest" \
               --metadata-file "$RUNNER_TEMP/$kit.json" --push
             digest=$(jq -r '."containerimage.digest"' "$RUNNER_TEMP/$kit.json")
-            cosign sign --yes "$image@$digest"
+            sbx kit sign --no-input "$image@$digest"
             echo "- \`$image@$digest\`" >> "$GITHUB_STEP_SUMMARY"
           done
