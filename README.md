@@ -76,7 +76,7 @@ context hook shows them on the first prompt of each session.
 ## Update
 
 - `tools/update-pins` moves the pinned versions in the kit descriptors (Copilot: the newer of npm
-  `prerelease` and `latest`; Node LTS; cc-safety-net with its integrity). `--check` exits 1 when a pin
+  `prerelease` and `latest`; Node LTS; cc-safety-net with its integrity; the set's `sbx/copilot` workload tag). `--check` exits 1 when a pin
   is behind.
 - Skills are copied unchanged from upstream at the commit in
   `kits/copilot-layer/layer/skills/SOURCES.md`; update by copying the same paths at a newer commit
@@ -85,7 +85,8 @@ context hook shows them on the first prompt of each session.
 ## Verified (sbx 0.55.0, Copilot 1.0.123-0)
 
 Sandboxes from the published set and from the published mixins start with the pin and the layer,
-and Copilot answers through the injected credentials. In a sandbox created from both kits: Copilot quotes the layer's instructions; a real `git reset
---hard` tool call is denied by the guard; `git commit --no-verify` is denied, `git commit -am` and
-`git push -n` pass; the context hook's goals and pattern cue reach the model; `--agent
-spec-reviewer` loads; `copilot skill list` shows the five skills and `/grill-me` runs.
+and Copilot answers through the injected credentials. In a sandbox created from both kits:
+Copilot quotes the layer's instructions; a real `git reset --hard` tool call is denied by the
+guard; `git commit --no-verify` is denied, `git commit -am` and `git push -n` pass; the context
+hook's goals and pattern cue reach the model; `--agent spec-reviewer` loads; `copilot skill list`
+shows the five skills and `/grill-me` runs.
