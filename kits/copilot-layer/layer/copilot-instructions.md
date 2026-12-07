@@ -32,6 +32,7 @@ Track the task as a plan of steps. Classify each user turn and respond according
 - Digression: a side question; answer briefly, then resume the current step without being asked.
 - Regression: the user revises an earlier decision. Say which repair you chose: local (redo one step), workflow (redo the steps that depend on it), or global (re-plan).
 - Transgression: the user jumps ahead; note it against that later step, answer if cheap, and keep the current step on track.
+Shared goals live in the repo's `.sbx-agents/goals.md` (10 lines at most); a hook shows them at session start. Propose changes to it; write it only when the user agrees.
 After two failed attempts at the same thing, stop and offer two or three options with a recommendation. At irreversible or ambiguous points do the same; otherwise proceed without asking. Back every claim with a command, file or source.
 
 ## Style
