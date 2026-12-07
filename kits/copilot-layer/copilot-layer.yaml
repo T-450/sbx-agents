@@ -1,0 +1,41 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+displayName: Copilot agent layer
+description: Instructions, custom agents and a destructive-command guard for GitHub Copilot CLI.
+version: 0.1.0
+args:
+  nodeVersion:
+    default: "26.14.0"
+    description: Node.js release that runs the guard hook (private to the layer, off PATH)
+    pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
+    buildArg: NODE_VERSION
+  ccsnVersion:
+    default: "2.9.1"
+    description: cc-safety-net release (npm)
+    pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
+    buildArg: CCSN_VERSION
+  ccsnIntegrity:
+    default: "sha512-/pTf6FYjevlkwjPGTM2fLaHvEmXzNSQMFloXprUMM52XshsctHNxPXK2gurYQibFNyLkTXSezgIWvxOKrYMqJQ=="
+    description: npm integrity of that cc-safety-net release
+    pattern: '^sha512-[A-Za-z0-9+/]+=*$'
+    buildArg: CCSN_INTEGRITY
+requires: ["copilot"]
+provides: ["copilot-layer@0.1.0"]
+capabilities:
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      install:
+        # sbx's agent-context profile sits beside the workspace, where Copilot never looks, so the
+        # layer links its files into Copilot's personal folders instead. Links, not copies: an image
+        # update reaches existing sandboxes, and the agent cannot edit the root-owned targets.
+        - description: Link the layer's instructions, agents and hooks into ~/.copilot
+          user: agent
+          command: |
+            set -eu
+            src=/opt/sbx-agents/layer
+            dst=/home/agent/.copilot
+            mkdir -p "$dst/agents" "$dst/hooks"
+            ln -sfn "$src/copilot-instructions.md" "$dst/copilot-instructions.md"
+            for f in "$src"/agents/*.agent.md; do ln -sfn "$f" "$dst/agents/${f##*/}"; done
+            ln -sfn "$src/hooks/sbx-agents.json" "$dst/hooks/sbx-agents.json"

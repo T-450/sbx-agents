@@ -1,0 +1,40 @@
+{
+  "rulebook_version": 1,
+  "name": "sbx-agents",
+  "version": "1.0.0",
+  "description": "Git hooks guard what lands in history; the agent never skips them.",
+  "allowed_commands": ["git"],
+  "rules": [
+    {
+      "name": "block-commit-no-verify",
+      "command": "git",
+      "subcommand": "commit",
+      "block_args": ["--no-verify", "-n"],
+      "intent": "stop_and_explain",
+      "reason": "Git hooks must run. Fix what the hook reports instead of skipping it."
+    },
+    {
+      "name": "block-push-no-verify",
+      "command": "git",
+      "subcommand": "push",
+      "block_args": ["--no-verify"],
+      "intent": "stop_and_explain",
+      "reason": "Git hooks must run. Fix what the hook reports instead of skipping it."
+    },
+    {
+      "name": "block-merge-no-verify",
+      "command": "git",
+      "subcommand": "merge",
+      "block_args": ["--no-verify"],
+      "intent": "stop_and_explain",
+      "reason": "Git hooks must run. Fix what the hook reports instead of skipping it."
+    }
+  ],
+  "tests": [
+    { "command": "git commit --no-verify -m x", "expect": "blocked", "rule": "block-commit-no-verify" },
+    { "command": "git commit -nm x", "expect": "blocked", "rule": "block-commit-no-verify" },
+    { "command": "git commit -am x", "expect": "allowed" },
+    { "command": "git push --no-verify origin main", "expect": "blocked", "rule": "block-push-no-verify" },
+    { "command": "git push -n origin main", "expect": "allowed" }
+  ]
+}
