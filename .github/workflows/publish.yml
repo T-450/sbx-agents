@@ -1,0 +1,48 @@
+# Builds and pushes the kits to ghcr.io/t-450/sbx-agents/<kit> on every change to main: the two
+# mixins first, then the set that bundles them with Docker's Copilot workload (it pulls their
+# :latest, so one run at a time). Each image gets an immutable sha-<commit> tag and latest, and a
+# keyless Sigstore signature from this workflow's GitHub identity.
+name: publish
+on:
+  push:
+    branches: [main]
+    paths: ["kits/**", ".github/workflows/publish.yml"]
+  workflow_dispatch:
+concurrency:
+  group: publish
+  cancel-in-progress: false
+permissions:
+  contents: read
+  packages: write
+  id-token: write
+env:
+  REGISTRY: ghcr.io/t-450/sbx-agents
+  PLATFORMS: linux/amd64,linux/arm64
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Build, push and sign
+        run: |
+          set -euo pipefail
+          source="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          for kit in copilot-pin copilot-layer copilot; do
+            image="$REGISTRY/$kit"
+            docker buildx build "kits/$kit" -f "kits/$kit/$kit.yaml" \
+              --platform "$PLATFORMS" \
+              --annotation "index:org.opencontainers.image.source=$source" \
+              --tag "$image:sha-${GITHUB_SHA::12}" --tag "$image:latest" \
+              --metadata-file "$RUNNER_TEMP/$kit.json" --push
+            digest=$(jq -r '."containerimage.digest"' "$RUNNER_TEMP/$kit.json")
+            cosign sign --yes "$image@$digest"
+            echo "- \`$image@$digest\`" >> "$GITHUB_STEP_SUMMARY"
+          done
