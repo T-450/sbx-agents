@@ -1,0 +1,18 @@
+# syntax=docker/sandbox-kit:3
+# Docker's plain shell workload with this repo's Pi pin, as one image that opens Pi in an
+# interactive session. Providers are separate mixins: add pi-azure (with its `resource` arg) for
+# Azure OpenAI. CI builds it after publishing the mixins, so their :latest tags are this commit's.
+schemaVersion: "3"
+kind: set
+displayName: Pi coding agent (sbx-agents)
+description: Docker's shell workload with a pinned Pi coding agent.
+version: 0.1.0
+kits:
+  - ref: docker.io/sbx/shell:1.1.0
+  - ref: ghcr.io/t-450/sbx-agents/pi-pin:latest
+capabilities:
+  # The shell workload launches `bash -c 'exec "$@"' bash bash -l`; this tail makes that a login
+  # shell that execs pi.
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      interactive: ["-c", "exec pi"]

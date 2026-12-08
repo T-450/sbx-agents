@@ -1,0 +1,75 @@
+# syntax=docker/sandbox-kit:3
+# Points Pi at an Azure OpenAI / Microsoft Foundry resource. The resource is a create-time arg, so
+# this kit names no tenant: the host supplies it (`--kit-arg azureResource=<name>` or sbxenv.yaml) and
+# stores the key as the `azure-openai` service secret. The key never enters the sandbox:
+# AZURE_OPENAI_API_KEY holds a sentinel and sbx's proxy sets the real `api-key` header on the way
+# out. Pi derives the endpoint from AZURE_OPENAI_RESOURCE_NAME and sends the model ID as the
+# deployment name, so deploy models under their own names. The args carry an azure/pi prefix
+# because a bare `--kit-arg name=value` reaches every kit declaring `name`: Docker's copilot
+# workload has its own `model`.
+schemaVersion: "3"
+kind: mixin
+displayName: Pi on Azure OpenAI
+description: Azure OpenAI credentials, egress and default models for the Pi coding agent.
+version: 0.1.0
+
+args:
+  azureResource:
+    required: true
+    description: Azure OpenAI / Foundry resource name (the <name> in <name>.openai.azure.com)
+    pattern: '^[a-z0-9][a-z0-9-]{1,62}$'
+    env: AZURE_OPENAI_RESOURCE_NAME
+  piModel:
+    default: ""
+    description: Pi's startup model on the azure provider (a deployment name); empty keeps Pi's default
+    pattern: '^[A-Za-z0-9._-]*$'
+    env: PI_KIT_MODEL
+  piModels:
+    default: ""
+    description: Comma-separated deployments for Ctrl+P cycling (settings `enabledModels`); empty cycles every model
+    pattern: '^([A-Za-z0-9._-]+(,[A-Za-z0-9._-]+)*)?$'
+    env: PI_KIT_MODELS
+
+requires: ["pi"]
+provides: ["pi-azure@0.1.0"]
+
+capabilities:
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      runtime:
+        allow: ["${{ kit.args.azureResource }}.openai.azure.com"]
+
+  - type: com.docker.sandbox/credential@1
+    description: Azure OpenAI API key for Pi's azure provider
+    config:
+      service: azure-openai
+      phase: runtime
+      apiKey:
+        name: AZURE_OPENAI_API_KEY
+        proxyManaged: true
+        inject:
+          - {domain: "${{ kit.args.azureResource }}.openai.azure.com", header: api-key, format: "%s"}
+
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      install:
+        # The args are pattern-checked to [A-Za-z0-9._-], so they need no JSON escaping. Written
+        # once at create and owned by the agent: changes made in the sandbox stay.
+        - description: Write Pi's startup model settings
+          user: agent
+          env: [PI_KIT_MODEL, PI_KIT_MODELS]
+          command: |
+            set -eu
+            dir=/home/agent/.pi/agent
+            [ -e "$dir/settings.json" ] && exit 0
+            mkdir -p "$dir"
+            {
+              printf '{\n  "defaultProvider": "azure"'
+              [ -n "$PI_KIT_MODEL" ] && printf ',\n  "defaultModel": "%s"' "$PI_KIT_MODEL"
+              if [ -n "$PI_KIT_MODELS" ]; then
+                printf ',\n  "enabledModels": ['
+                printf '%s' "$PI_KIT_MODELS" | sed 's/[^,]*/"azure\/&"/g; s/,/, /g'
+                printf ']'
+              fi
+              printf '\n}\n'
+            } > "$dir/settings.json"

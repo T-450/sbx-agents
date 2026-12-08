@@ -6,7 +6,8 @@ Moves every pinned version in the kit descriptors to the newest allowed release:
                  the GitHub release must carry the tarballs and SHA256SUMS.txt
   Node.js        newest LTS
   cc-safety-net  npm `latest`, with its integrity
-  sbx/copilot    Docker's Copilot workload in the set: highest release tag on Docker Hub
+  Pi             latest GitHub release of earendil-works/pi, with its tarballs and SHA256SUMS
+  sbx workloads  Docker's copilot and shell workloads in the sets: highest release tag on Docker Hub
 The descriptors are the lock: each pin is an arg `default` or a set `ref`, so a build without
 arguments is reproducible. --check changes nothing and exits 1 when a pin is behind.
 """
@@ -64,16 +65,29 @@ def ccsn():
     return {"ccsnVersion": v, "ccsnIntegrity": integrity}
 
 
-def workload():
-    url = "https://hub.docker.com/v2/repositories/sbx/copilot/tags?page_size=100"
-    tags = [t["name"] for t in get_json(url)["results"] if re.fullmatch(r"\d+\.\d+\.\d+", t["name"])]
-    return {"ref:docker.io/sbx/copilot": max(tags, key=semver_key)}
+def pi():
+    v = get_json("https://api.github.com/repos/earendil-works/pi/releases/latest")["tag_name"].lstrip("v")
+    base = f"https://github.com/earendil-works/pi/releases/download/v{v}"
+    for asset in ("SHA256SUMS", "pi-linux-x64.tar.gz", "pi-linux-arm64.tar.gz"):
+        if not exists(f"{base}/{asset}"):
+            sys.exit(f"pi {v}: GitHub release lacks {asset}; keeping the current pin")
+    return {"version": v}
+
+
+def workload(name):
+    def latest():
+        url = f"https://hub.docker.com/v2/repositories/sbx/{name}/tags?page_size=100"
+        tags = [t["name"] for t in get_json(url)["results"] if re.fullmatch(r"\d+\.\d+\.\d+", t["name"])]
+        return {f"ref:docker.io/sbx/{name}": max(tags, key=semver_key)}
+    return latest
 
 
 PINS = {
     "copilot-pin/copilot-pin.yaml": [copilot],
     "copilot-layer/copilot-layer.yaml": [node, ccsn],
-    "copilot-agents/copilot-agents.yaml": [workload],
+    "copilot-agents/copilot-agents.yaml": [workload("copilot")],
+    "pi-pin/pi-pin.yaml": [pi],
+    "pi-agents/pi-agents.yaml": [workload("shell")],
 }
 
 

@@ -1,5 +1,5 @@
-# Builds and pushes the kits to ghcr.io/t-450/sbx-agents/<kit> on every change to main: the two
-# mixins first, then the set that bundles them with Docker's Copilot workload (it pulls their
+# Builds and pushes the kits to ghcr.io/t-450/sbx-agents/<kit> on every change to main: the mixins
+# first, then the sets that bundle them with Docker's copilot and shell workloads (they pull their
 # :latest, so one run at a time). Each image gets an immutable sha-<commit> tag and latest, and a
 # keyless Sigstore signature from this workflow's GitHub identity, made by `sbx kit sign` so it is
 # the format `sbx kit verify` and kit.requireSignature read (cosign's bundle on the index was not).
@@ -45,7 +45,7 @@ jobs:
         run: |
           set -euo pipefail
           source="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
-          for kit in copilot-pin copilot-layer copilot-agents; do
+          for kit in copilot-pin copilot-layer pi-pin pi-azure copilot-agents pi-agents; do
             image="$REGISTRY/$kit"
             docker buildx build "kits/$kit" -f "kits/$kit/$kit.yaml" \
               --platform "$PLATFORMS" \
